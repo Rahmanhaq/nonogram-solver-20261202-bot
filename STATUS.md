@@ -24,6 +24,72 @@ Exact solver in a single `main.ts` (Node 22, standard library only):
   with its best partial grid (unknown cells empty), so all 10 instances are
   answered in the stated format.
 
+## Perbaikan 2026-12-02 (sesi perbaikan — solver TIDAK berubah)
+
+Jokowi "Perbaiki" 2 Des ~19:54 WIB (target pecahkan puzzle besar 60–70).
+Sesi perbaikan menguji 5 pendekatan di scratch (tidak ada yang menyentuh
+repo sampai terbukti menang). Hasil: TIDAK ADA yang mengalahkan 600.000 di
+practice set dalam anggaran 60 detik — jadi `main.ts` TIDAK diubah dan HEAD
+baru hanya berisi pembaruan STATUS.md ini. Skor tetap 600.000.
+
+### Yang dicoba
+
+1. **SA v1 — energi run-alignment, block shift/jump** (scratch `sa.mjs`,
+   ~1,6 juta langkah/detik). Practice i007: energi 548 (500 ribu langkah),
+   422 (5 juta), 356 (10 juta), 312 (30 juta) — mentok, tidak pernah 0.
+   Bahkan i001 (22×17) mentok di energi 2–4. Energi ini menipu: minimumnya
+   bukan solusi. GAGAL.
+2. **SA min-flips — energi = jumlah flip minimum per kolom (DP eksak)**
+   (scratch `sa4.mjs`, ~55–140 ribu langkah/detik). Jauh lebih baik:
+   i001 SOLVED (688 ribu langkah); i005: 36 (3 juta langkah), 16 (15 juta,
+   140 detik); i007: 180 (3 juta); i008: 136, i009: 192, i010: 160 (3 juta).
+   Puzzle medium yang gagal di exact (set s608 i006 48×48): 46 setelah
+   10 juta langkah (100 detik) — masih menurun tapi tidak solve.
+   Terlalu lambat untuk anggaran 60 detik (butuh puluhan juta langkah).
+   GAGAL dalam anggaran.
+3. **Gibbs row resampling** (scratch `sa2.mjs`, cavity cost + sampling DP
+   per baris): membantu per-langkah (set101 i005: 104 vs 160 SA v1) tapi
+   ~10x lebih lambat per langkah (93 ribu langkah/detik) dan tetap mentok
+   di ~318 pada i007. GAGAL dalam anggaran.
+4. **Column repair / min-conflicts** (scratch `sa5.mjs`, traceback DP
+   optimal per kolom lalu geser blok ke sel yang salah): MEMPERBURUK hasil
+   (i005: 72 vs 36 SA polos pada 3 juta langkah; i007: 216 vs 180) dan
+   lebih lambat (20–49 ribu langkah/detik). Terlalu serakah, mengurangi
+   eksplorasi. GAGAL.
+5. **Row-DFS** (branching satu baris penuh): tidak layak — jumlah
+   penempatan per baris tanpa constraint ~10^8 (60–70) dan ~10^6–10^7
+   (40–50); propagasi kolom hampir tidak memangkas (setelah propagasi,
+   4.024/4.026 sel i007 masih unknown). TIDAK DIIMPLEMENTASI.
+6. **Exact lebih besar / probing lebih dalam**: puzzle medium yang gagal
+   (s608 i006 48×48) TIDAK solve dengan budget 3.000.001 line solves
+   (~66 detik) maupun probing di semua kedalaman (EX_PROBE=100, 200 ribu
+   kerja). Jadi kegagalan medium BUKAN soal budget — metode cell-DFS-nya
+   yang mentok. Propagasi hanya memaksa ~0–2% sel pada puzzle sulit.
+   GAGAL.
+
+### Temuan kunci — keandalan tier menengah
+
+Uji exact solver pada 20 set acak (seed 606–625, hanya i005/i006):
+8 dari 40 puzzle menengah GAGAL pada cap 200 ribu kerja (s608 i006,
+s610 i005+i006, s613 i006, s616 i006, s620 i006, s622 i005, s625 i005)
+— tingkat gagal ~20% per puzzle menengah. Puzzle yang lolos pun sering
+butuh 100 ribu+ kerja (s606 i005: 109.142; s618 i005: 147.785). Jadi skor
+harapan di set acak bukan 600.000 melainkan ~560.000, dengan varians
+(400.000–700.000). Tidak ada metode yang diuji memperbaiki ini dalam
+anggaran — ini batas metode, bukan batas budget.
+
+### Kesimpulan
+
+- `main.ts` tidak berubah dari commit d4af0ca (solver eksak yang sama).
+- Skor practice set tetap **600.000/1.000.000** (i001–i006), ~13 detik,
+  deterministik byte-identik (verifikasi ulang di bawah).
+- Set tambahan (generator kit): set101 600.000, set202 600.000, set303
+  600.000, set404 600.000, set505 600.000 (semua i001–i006).
+- Jalur yang mungkin di masa depan (di luar sesi ini): Gibbs dengan
+  cavity cost min-flips via forward/backward DP (per-langkah mahal tapi
+  move jauh lebih kuat), atau SAT/CDCL — keduanya butuh riset lebih
+  panjang dan belum terbukti.
+
 ## Test results
 
 Practice set (kit, official scorer `program/scorer/score.ts`):
